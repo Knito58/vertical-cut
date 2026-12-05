@@ -5,6 +5,10 @@
 A slime ball in a module slot of an **Iron CRT or better** (Stone and Copper don't take it).
 It shows the slime chunks in the Overworld.
 
+| Slime chunks in a cellar below Y 40, you stand in one | In the Nether: the lamp shows the red cross |
+|---|---|
+| ![Light green parts of the cut are slime chunks, the lamp top right is green](images/slime-chunks.png) | ![Nether lava sea in the cut, the lamp top right is crossed out in red](images/slime-nether.png) |
+
 ## What it does
 - Where the cut runs through a slime chunk, everything **below Y 40** (where slimes spawn) gets a
   light green tint. Ores, flashing finder samples and cave edges still show through it.
