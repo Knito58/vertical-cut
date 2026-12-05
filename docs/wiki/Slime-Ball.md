@@ -9,7 +9,7 @@ It shows the slime chunks in the Overworld.
 - Where the cut runs through a slime chunk, everything **below Y 40** (where slimes spawn) gets a
   light green tint. Ores, flashing finder samples and cave edges still show through it.
 - A diagonal cut follows the real chunk borders, column by column. It works at every zoom.
-- A **lamp** sits in the bottom right corner of the frame, with a bright ring around it:
+- A round **lamp** sits in the top right corner of the picture, with a bright ring around it:
   - **black**: you don't stand in a slime chunk,
   - **green**: you stand in a slime chunk,
   - **red cross**: it gets no answer (see below).

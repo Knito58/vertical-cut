@@ -83,7 +83,7 @@ public class VerticalCutClient implements ClientModInitializer {
 	private static final Interference INTERFERENCE = new Interference();
 	private static final MobDots MOB_DOTS = new MobDots();
 	private static final SlimeView SLIME = new SlimeView();
-	/** Size of the slime lamp on the frame in GUI pixels: black edge, bright socket ring, 5 pixels of light. */
+	/** Size of the slime lamp in GUI pixels, see {@link #LAMP}. */
 	private static final int LAMP_SIZE = 9;
 	/** Share of interference a lightning rod module lets through. */
 	private static final float ROD_LETS_THROUGH = 0.25f;
@@ -543,11 +543,13 @@ public class VerticalCutClient implements ClientModInitializer {
 			drawNeedle(graphics, client, sx, sy, shown);
 		}
 		if (slimeLamp != null) {
-			drawSlimeLamp(graphics, sx + shown - LAMP_SIZE, sy + shown - LAMP_SIZE);
+			drawSlimeLamp(graphics, sx + shown - LAMP_SIZE, sy);
 		}
 
 		if (lowOnCoal && blinkOn) {
-			graphics.item(new ItemStack(Items.COAL), sx + shown - 18, sy + 2);
+			// Left of the slime lamp, which has the corner.
+			int coalRight = slimeLamp != null ? sx + shown - LAMP_SIZE - 1 : sx + shown - 2;
+			graphics.item(new ItemStack(Items.COAL), coalRight - 16, sy + 2);
 		}
 	}
 
@@ -812,20 +814,39 @@ public class VerticalCutClient implements ClientModInitializer {
 	 * screen), filling from the bottom: stored fuel plus the pouch. It stays
 	 * with the frame and doesn't bulge.
 	 */
+	/** The slime lamp, an old round LED: k = black edge, r = bright socket ring, l = the light. */
+	private static final String[] LAMP = {
+			"..kkkkk..",
+			".krrrrrk.",
+			"krrlllrrk",
+			"krlllllrk",
+			"krlllllrk",
+			"krlllllrk",
+			"krrlllrrk",
+			".krrrrrk.",
+			"..kkkkk..",
+	};
+
 	/**
-	 * The slime lamp in the bottom right corner of the frame. Its socket ring
-	 * is brighter than anything around it. Black = not in a slime chunk,
-	 * green = in one, a red cross = it gets no answers. It never blinks.
+	 * The slime lamp in the top right corner of the picture. Black = not in a
+	 * slime chunk, green = in one, a red cross = it gets no answers. It never blinks.
 	 */
 	private static void drawSlimeLamp(GuiGraphicsExtractor graphics, int x, int y) {
-		graphics.fill(x, y, x + LAMP_SIZE, y + LAMP_SIZE, 0xFF000000);
-		graphics.fill(x + 1, y + 1, x + LAMP_SIZE - 1, y + LAMP_SIZE - 1, 0xFFE8E8E8);
-		int light = LAMP_SIZE - 4;
-		graphics.fill(x + 2, y + 2, x + 2 + light, y + 2 + light, slimeLamp == SlimeView.Lamp.SLIME ? 0xFF00FF00 : 0xFF000000);
+		int light = slimeLamp == SlimeView.Lamp.SLIME ? 0xFF00FF00 : 0xFF000000;
+		for (int row = 0; row < LAMP_SIZE; row++) {
+			for (int col = 0; col < LAMP_SIZE; col++) {
+				char c = LAMP[row].charAt(col);
+				if (c != '.') {
+					graphics.fill(x + col, y + row, x + col + 1, y + row + 1,
+							c == 'k' ? 0xFF000000 : c == 'r' ? 0xFFE8E8E8 : light);
+				}
+			}
+		}
 		if (slimeLamp == SlimeView.Lamp.BROKEN) {
-			for (int i = 0; i < light; i++) {
+			// A cross over the 5 by 5 middle.
+			for (int i = 0; i < 5; i++) {
 				graphics.fill(x + 2 + i, y + 2 + i, x + 3 + i, y + 3 + i, 0xFFFF2020);
-				graphics.fill(x + 1 + light - i, y + 2 + i, x + 2 + light - i, y + 3 + i, 0xFFFF2020);
+				graphics.fill(x + 6 - i, y + 2 + i, x + 7 - i, y + 3 + i, 0xFFFF2020);
 			}
 		}
 	}
