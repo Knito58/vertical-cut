@@ -103,6 +103,11 @@ public class CrtItem extends Item {
 		return modules.stream().anyMatch(stack -> stack.is(Items.SPYGLASS));
 	}
 
+	/** Slime ball module (Iron CRT and better): slime chunks show in the picture. */
+	public static boolean hasSlimeBall(List<ItemStack> modules) {
+		return modules.stream().anyMatch(stack -> stack.is(Items.SLIME_BALL));
+	}
+
 	/** The ore samples (everything) in the finder bundles among the modules. */
 	public static List<ItemStack> finderSamples(List<ItemStack> modules) {
 		return modules.stream()
@@ -136,6 +141,9 @@ public class CrtItem extends Item {
 		}
 		if (stack.is(Items.SPYGLASS)) {
 			return "spyglass";
+		}
+		if (stack.is(Items.SLIME_BALL)) {
+			return "slime_ball";
 		}
 		return null;
 	}

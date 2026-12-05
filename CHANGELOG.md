@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 (not released yet)
+
+- New module: a slime ball in a module slot (Iron CRT and better) shows slime chunks in the Overworld.
+  The cut gets a light green tint where it runs through a slime chunk below Y 40, and a lamp on the
+  frame lights green while you stand in one. A red cross on the lamp means it gets no answer:
+  Nether or End, a server without the mod, or the server switched it off (`"slimeChunks": false`
+  in `config/verticalcut.json`). The server works out the slime chunks, the client never gets the seed.
+
 ## 1.0.3 (2026-11-10)
 
 - Netherite CRT: an angry neutral mob (like an Enderman) no longer flashes between red and green;

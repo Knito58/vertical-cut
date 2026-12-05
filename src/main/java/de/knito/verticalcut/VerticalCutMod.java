@@ -80,6 +80,10 @@ public class VerticalCutMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(OpenModulesPayload.TYPE, OpenModulesPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenModulesPayload.TYPE,
 				(payload, context) -> CrtItem.openModules(context.player()));
+		PayloadTypeRegistry.serverboundPlay().register(SlimeQueryPayload.TYPE, SlimeQueryPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(SlimeAnswerPayload.TYPE, SlimeAnswerPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SlimeQueryPayload.TYPE,
+				(payload, context) -> SlimeChunks.answer(context.player(), payload));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			SCANNING.remove(handler.player.getUUID());
 			ANYWHERE.remove(handler.player.getUUID());

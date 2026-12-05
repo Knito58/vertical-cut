@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 
+import de.knito.verticalcut.SlimeChunks;
 import de.knito.verticalcut.VerticalCut;
 
 /**
@@ -44,6 +45,11 @@ final class SliceRenderer {
 	private static final long LAVA_BLINK_MILLIS = 400;
 	/** Recompute when the view direction changed by more than this (degrees). */
 	private static final float TURN_THRESHOLD = 2.0f;
+	/** Slime chunk tint: how much of the light green goes into a block's color. */
+	private static final float SLIME_MIX = 0.2f;
+	private static final int SLIME_GREEN = 0x60FF60;
+	/** Slime chunk tint over air and caves: light green, see-through. */
+	private static final int SLIME_AIR = 0x3860FF60;
 
 	final Identifier textureId = VerticalCut.id("slice");
 
@@ -67,6 +73,12 @@ final class SliceRenderer {
 	private boolean lavaBright;
 	private boolean hasFinder;
 	private long finderStep;
+	/** The chunk of each column of the picture, see {@link SlimeChunks#pack}. */
+	private final long[] columnChunks = new long[SIZE];
+	private int columns;
+	private int lastMinY;
+	private SlimeView lastSlime;
+	private int lastSlimeVersion;
 
 	boolean isReady() {
 		return texture != null;
@@ -92,6 +104,15 @@ final class SliceRenderer {
 		return feetPixelRow() < 2 * lastPixelsPerBlock;
 	}
 
+	/** The chunks the columns of the picture lie in. */
+	long[] columnChunks() {
+		return columnChunks;
+	}
+
+	int columns() {
+		return columns;
+	}
+
 	/** Pixels per block of the shown picture. */
 	int pixelsPerBlock() {
 		return lastPixelsPerBlock;
@@ -105,9 +126,10 @@ final class SliceRenderer {
 	 * @param yaw direction of the cut (degrees, Minecraft yaw), usually the view's
 	 * @param deep show the picture one picture height lower (spyglass)
 	 * @param finder ores that flash (finder bundle), {@link Finder#NONE} for none
+	 * @param slime slime chunks to tint (slime ball module), null for none
 	 */
 	void tick(Minecraft client, int pixelsPerBlock, SliceMode mode, float decay, boolean laggy, float yaw,
-			boolean deep, Finder finder) {
+			boolean deep, Finder finder, SlimeView slime) {
 		LocalPlayer player = client.player;
 		ClientLevel level = client.level;
 		if (player == null || level == null) {
@@ -147,11 +169,15 @@ final class SliceRenderer {
 		boolean blink = hasLava && bright != lavaBright || hasPortal || hasFinder && step != finderStep;
 		lavaBright = bright;
 		finderStep = step;
+		// New answers about slime chunks, or the module came or went.
+		boolean slimeChanged = slime != lastSlime || slime != null && slime.version() != lastSlimeVersion;
+		lastSlime = slime;
+		lastSlimeVersion = slime == null ? 0 : slime.version();
 
 		// A decaying picture changes every tick (noise), a healthy one only when recomputed.
 		boolean noisy = decay > 0;
-		if (recompute || noisy || lastNoisy || blink) {
-			present(decay);
+		if (recompute || noisy || lastNoisy || blink || slimeChanged) {
+			present(decay, slime);
 		}
 		lastNoisy = noisy;
 	}
@@ -167,6 +193,8 @@ final class SliceRenderer {
 		int feetY = player.getBlockY();
 		int minY = level.getMinY();
 		int maxY = level.getMaxY();
+		lastMinY = minY;
+		columns = blocks;
 		// The deep picture goes on where the normal one ends, but stops at the bottom of the world.
 		int top = deep ? Math.min(above, Math.max(above - blocks, minY - feetY + blocks - 1)) : above;
 		lastTop = top;
@@ -185,6 +213,8 @@ final class SliceRenderer {
 			double dist = col - behind + 0.5;
 			int x = (int) Math.floor(startX + dirX * dist);
 			int z = (int) Math.floor(startZ + dirZ * dist);
+			// Each column by itself, so a diagonal cut follows the real chunk borders.
+			columnChunks[col] = SlimeChunks.pack(x >> 4, z >> 4);
 
 			for (int row = 0; row < blocks; row++) {
 				int y = feetY + top - row;
@@ -220,15 +250,23 @@ final class SliceRenderer {
 		}
 	}
 
-	/** Copies the base picture into the texture, adding TV decay effects. */
-	private void present(float decay) {
+	/** Copies the base picture into the texture, adding the slime chunk tint and TV decay effects. */
+	private void present(float decay, SlimeView slime) {
 		NativeImage image = texture.getPixels();
 		if (image == null) {
 			return;
 		}
 		long now = System.currentTimeMillis();
+		boolean[] slimeColumn = new boolean[columns];
+		if (slime != null) {
+			for (int col = 0; col < columns; col++) {
+				slimeColumn[col] = slime.isSlime(columnChunks[col]);
+			}
+		}
 
 		for (int y = 0; y < SIZE; y++) {
+			int blockY = feetY() + lastTop - y / lastPixelsPerBlock;
+			boolean slimeRow = slime != null && blockY < SlimeChunks.BELOW_Y && blockY >= lastMinY;
 			// Lost horizontal sync: some rows slide sideways.
 			int shift = 0;
 			if (decay > 0 && random.nextFloat() < decay * 0.15f) {
@@ -237,6 +275,9 @@ final class SliceRenderer {
 			for (int x = 0; x < SIZE; x++) {
 				int sx = Math.floorMod(x + shift, SIZE);
 				int argb = base[y * SIZE + sx];
+				// Flashing ores stay as they are, so the tint never hides them.
+				boolean tint = slimeRow && slimeColumn[sx / lastPixelsPerBlock]
+						&& argb >>> 24 != SliceColors.FINDER_MARK >>> 24;
 				if (argb == SliceColors.LAVA_BLINK) {
 					argb = lavaBright ? SliceColors.LAVA_BRIGHT : SliceColors.LAVA_DARK;
 				} else if (argb >>> 24 == SliceColors.FINDER_MARK >>> 24) {
@@ -246,6 +287,9 @@ final class SliceRenderer {
 				} else if (isPortal(argb)) {
 					argb = portalPixel(argb, now);
 				}
+				if (tint) {
+					argb = slimeTint(argb);
+				}
 				if (decay > 0) {
 					argb = decayPixel(argb, decay);
 				}
@@ -253,6 +297,23 @@ final class SliceRenderer {
 			}
 		}
 		texture.upload();
+	}
+
+	/**
+	 * Light green over a block in a slime chunk: solid blocks keep most of their
+	 * own color, so ores and cave edges still show; air and caves turn see-through green.
+	 */
+	private static int slimeTint(int argb) {
+		if (argb >>> 24 < 0x80) {
+			return SLIME_AIR;
+		}
+		int r = (argb >> 16) & 0xFF;
+		int g = (argb >> 8) & 0xFF;
+		int b = argb & 0xFF;
+		r += (int) (((SLIME_GREEN >> 16 & 0xFF) - r) * SLIME_MIX);
+		g += (int) (((SLIME_GREEN >> 8 & 0xFF) - g) * SLIME_MIX);
+		b += (int) (((SLIME_GREEN & 0xFF) - b) * SLIME_MIX);
+		return argb & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	private static boolean isPortal(int argb) {

@@ -37,6 +37,7 @@ Vanilla items you put into a CRT's module slots (sneak + right-click with the CR
 - [Lightning Rod](Lightning-Rod.md): shields against interference.
 - [Compass](Compass.md): locks the direction of the cut.
 - [Spyglass](Spyglass.md): looks one picture deeper.
+- [Slime Ball](Slime-Ball.md): shows slime chunks (Iron CRT and better).
 - [Depth Gauge](Depth-Gauge.md): the ruler with Y levels.
 
 Only one module of each kind works in a CRT.

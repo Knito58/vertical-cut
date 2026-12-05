@@ -42,6 +42,7 @@ import de.knito.verticalcut.CrtItem;
 import de.knito.verticalcut.CrtTier;
 import de.knito.verticalcut.OpenModulesPayload;
 import de.knito.verticalcut.ScanStatePayload;
+import de.knito.verticalcut.SlimeAnswerPayload;
 import de.knito.verticalcut.VerticalCut;
 import de.knito.verticalcut.VerticalCutConfig;
 import de.knito.verticalcut.VerticalCutMod;
@@ -81,6 +82,9 @@ public class VerticalCutClient implements ClientModInitializer {
 	private static final CrtEffects EFFECTS = new CrtEffects();
 	private static final Interference INTERFERENCE = new Interference();
 	private static final MobDots MOB_DOTS = new MobDots();
+	private static final SlimeView SLIME = new SlimeView();
+	/** Size of the slime lamp on the frame in GUI pixels: black edge, bright socket ring, 5 pixels of light. */
+	private static final int LAMP_SIZE = 9;
 	/** Share of interference a lightning rod module lets through. */
 	private static final float ROD_LETS_THROUGH = 0.25f;
 	private static final Random RANDOM = new Random();
@@ -124,6 +128,8 @@ public class VerticalCutClient implements ClientModInitializer {
 	private static boolean spyglassPressed;
 	/** The zoom key was pressed an odd number of times since the last tick. */
 	private static boolean zoomPressed;
+	/** Slime ball module installed: what its lamp shows; null = no lamp. */
+	private static SlimeView.Lamp slimeLamp;
 	/** Last scanning state sent to the server; null = send again. */
 	private static ScanStatePayload sentScanState;
 
@@ -140,7 +146,11 @@ public class VerticalCutClient implements ClientModInitializer {
 		modulesKey = register("key.verticalcut.modules", InputConstants.KEY_G);
 
 		ConditionalItemModelPropertiesAccessor.verticalcut$idMapper().put(VerticalCut.id("on_track"), OnTrack.MAP_CODEC);
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> sentScanState = null);
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			sentScanState = null;
+			SLIME.reset();
+		});
+		ClientPlayNetworking.registerGlobalReceiver(SlimeAnswerPayload.TYPE, (payload, context) -> SLIME.answer(payload));
 		ClientTickEvents.END_CLIENT_TICK.register(VerticalCutClient::tick);
 		MenuScreens.register(VerticalCutMod.CRT_MENU, CrtScreen::new);
 		ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> addTooltip(stack, lines));
@@ -174,6 +184,9 @@ public class VerticalCutClient implements ClientModInitializer {
 				details.add(Component.translatable("verticalcut.tooltip.crt.depth_gauge"));
 				details.add(Component.translatable("verticalcut.tooltip.crt.compass", lockKey.getTranslatedKeyMessage()));
 				details.add(Component.translatable("verticalcut.tooltip.crt.spyglass", spyglassKey.getTranslatedKeyMessage()));
+				if (crtItem.tier.compareTo(CrtTier.IRON) >= 0) {
+					details.add(Component.translatable("verticalcut.tooltip.crt.slime_ball"));
+				}
 			}
 			if (crtItem.tier.canZoom()) {
 				details.add(Component.translatable("verticalcut.tooltip.crt.zoom", zoomKey.getTranslatedKeyMessage()));
@@ -225,6 +238,7 @@ public class VerticalCutClient implements ClientModInitializer {
 		coalBar = -1;
 		depthGauge = false;
 		compass = false;
+		slimeLamp = null;
 		cutYaw = null;
 		needleSpins = false;
 		boolean lockToggled = lockPressed;
@@ -299,7 +313,12 @@ public class VerticalCutClient implements ClientModInitializer {
 			float pictureDecay = Math.max(decay, EFFECTS.flickerStrength());
 			float yaw = cutYaw != null ? cutYaw : client.player.getYRot();
 			Finder finder = tier.showsOres ? Finder.of(CrtItem.finderSamples(CrtItem.modules(crt))) : Finder.NONE;
-			SLICE.tick(client, pixelsPerBlock, mode, pictureDecay, tier.laggy, yaw, deepView, finder);
+			boolean slime = tier.compareTo(CrtTier.IRON) >= 0 && CrtItem.hasSlimeBall(CrtItem.modules(crt));
+			SLICE.tick(client, pixelsPerBlock, mode, pictureDecay, tier.laggy, yaw, deepView, finder,
+					slime ? SLIME : null);
+			if (slime) {
+				slimeLamp = SLIME.tick(client, SLICE.columnChunks(), SLICE.columns());
+			}
 			MOB_DOTS.tick(client, tier.netherite, yaw);
 		}
 	}
@@ -522,6 +541,9 @@ public class VerticalCutClient implements ClientModInitializer {
 
 		if (compass) {
 			drawNeedle(graphics, client, sx, sy, shown);
+		}
+		if (slimeLamp != null) {
+			drawSlimeLamp(graphics, sx + shown - LAMP_SIZE, sy + shown - LAMP_SIZE);
 		}
 
 		if (lowOnCoal && blinkOn) {
@@ -790,6 +812,24 @@ public class VerticalCutClient implements ClientModInitializer {
 	 * screen), filling from the bottom: stored fuel plus the pouch. It stays
 	 * with the frame and doesn't bulge.
 	 */
+	/**
+	 * The slime lamp in the bottom right corner of the frame. Its socket ring
+	 * is brighter than anything around it. Black = not in a slime chunk,
+	 * green = in one, a red cross = it gets no answers. It never blinks.
+	 */
+	private static void drawSlimeLamp(GuiGraphicsExtractor graphics, int x, int y) {
+		graphics.fill(x, y, x + LAMP_SIZE, y + LAMP_SIZE, 0xFF000000);
+		graphics.fill(x + 1, y + 1, x + LAMP_SIZE - 1, y + LAMP_SIZE - 1, 0xFFE8E8E8);
+		int light = LAMP_SIZE - 4;
+		graphics.fill(x + 2, y + 2, x + 2 + light, y + 2 + light, slimeLamp == SlimeView.Lamp.SLIME ? 0xFF00FF00 : 0xFF000000);
+		if (slimeLamp == SlimeView.Lamp.BROKEN) {
+			for (int i = 0; i < light; i++) {
+				graphics.fill(x + 2 + i, y + 2 + i, x + 3 + i, y + 3 + i, 0xFFFF2020);
+				graphics.fill(x + 1 + light - i, y + 2 + i, x + 2 + light - i, y + 3 + i, 0xFFFF2020);
+			}
+		}
+	}
+
 	private static void drawCoalBar(GuiGraphicsExtractor graphics, int x, int y, int size, boolean rightCorner) {
 		int bx = rightCorner ? x - 5 : x + size + 2;
 		graphics.fill(bx, y - 1, bx + 3, y + size + 1, 0xC0101010);

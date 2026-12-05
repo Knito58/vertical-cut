@@ -97,6 +97,11 @@ The [wiki](docs/wiki/Home.md) has a page for every item, a getting started guide
   below the bottom of the world. You stand above it, a dotted line in your color marks your
   position; near the bottom, where you fit into the picture, you are the stick figure again. Taking the spyglass out or the CRT
   dying brings back the near picture.
+- **Slime ball module** (Iron CRT and better, Overworld only): a slime ball in a module slot tints
+  the parts of the cut that lie in slime chunks below Y 40 light green. A lamp in the bottom right
+  corner of the frame is green while you stand in a slime chunk, black when you don't, and shows a
+  red cross when it gets no answer (Nether or End, server without the mod or with
+  `"slimeChunks": false` in its `config/verticalcut.json`).
 - **Depth Gauge module** (3 sticks in a column, 3 copper nuggets beside them): a white ruler
   along the left edge of the picture with the Y level at your feet and every 8 blocks above and below.
 - Hold **Shift** over a CRT or the tube for a short explanation.

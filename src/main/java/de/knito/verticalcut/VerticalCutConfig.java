@@ -72,6 +72,11 @@ public final class VerticalCutConfig {
 	public FigureColor figureColor = FigureColor.YELLOW;
 	/** Zoom chosen with the zoom key, in pixels per block; CRTs that can't show it use their own. */
 	public int zoom = 2;
+	/**
+	 * Whether the server tells clients where the slime chunks are (slime ball
+	 * module). Read by the server, so in multiplayer the server's config file decides.
+	 */
+	public boolean slimeChunks = true;
 	/** Colors for red-green color blind players: blue instead of green. */
 	public boolean colorBlind = false;
 

@@ -129,7 +129,7 @@ public class CrtMenu extends AbstractContainerMenu {
 		modules.setChanged();
 	}
 
-	/** Accepts one module (coal pouch or lightning rod), at most one of each kind per CRT. */
+	/** Accepts one module (coal pouch, lightning rod, ...), at most one of each kind per CRT. */
 	private class ModuleSlot extends Slot {
 		ModuleSlot(Container container, int index, int x, int y) {
 			super(container, index, x, y);
@@ -139,6 +139,10 @@ public class CrtMenu extends AbstractContainerMenu {
 		public boolean mayPlace(ItemStack stack) {
 			String kind = CrtItem.moduleKind(stack);
 			if (kind == null) {
+				return false;
+			}
+			// Stone and Copper CRTs see no slime chunks.
+			if (kind.equals("slime_ball") && ((CrtItem) crt.getItem()).tier.compareTo(CrtTier.IRON) < 0) {
 				return false;
 			}
 			for (int i = 0; i < moduleSlots; i++) {
