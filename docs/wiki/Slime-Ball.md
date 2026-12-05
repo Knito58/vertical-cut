@@ -1,6 +1,6 @@
 # Slime Ball
 
-*New in version 1.0.4.*
+*New in version 1.1.0.*
 
 A slime ball in a module slot of an **Iron CRT or better** (Stone and Copper don't take it).
 It shows the slime chunks in the Overworld.

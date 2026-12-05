@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.4 (not released yet)
+## 1.1.0 (not released yet)
 
 - New module: a slime ball in a module slot (Iron CRT and better) shows slime chunks in the Overworld.
   The cut gets a light green tint where it runs through a slime chunk below Y 40, and a lamp on the
